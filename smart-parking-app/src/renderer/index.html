@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>#SMARTPARKING — Indopride Vision Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="ip-body">
+  <!-- Ambient Soft Emerald Glows ala Indopride -->
+  <div class="ip-ambient" aria-hidden="true">
+    <div class="ip-glow ip-glow-1"></div>
+    <div class="ip-glow ip-glow-2"></div>
+  </div>
+
+  <!-- Fixed/Sticky Glass Navbar ala Indopride.id -->
+  <header class="ip-navbar">
+    <div class="ip-nav-inner">
+      <a class="ip-brand" href="#monitor" onclick="return false;">
+        <img class="ip-brand-logo" src="./assets/jadicok.png" alt="Smart Parking Logo" />
+        <span class="ip-brand-text">
+          <span class="ip-brand-title">SMARTPARKING</span>
+          <span class="ip-brand-sub">Ujang dan Tora Seumur Hidup</span>
+        </span>
+      </a>
+
+      <nav class="ip-nav-links" aria-label="Navigasi">
+        <button class="ip-nav-link active" type="button" data-channel="monitor">
+          <span>Beranda</span>
+          <span class="ip-nav-underline"></span>
+        </button>
+        <button class="ip-nav-link" type="button" data-channel="sim3d">
+          <span>Simulasi 3D</span>
+          <span class="ip-nav-underline"></span>
+        </button>
+        <button class="ip-nav-link" type="button" data-channel="chat">
+          <span>Tanya AI</span>
+          <span class="ip-nav-underline"></span>
+        </button>
+        <button class="ip-nav-link" type="button" data-channel="logs">
+          <span>Riwayat</span>
+          <span class="ip-nav-underline"></span>
+        </button>
+        <button class="ip-nav-link" type="button" data-channel="console">
+          <span>Console</span>
+          <span class="ip-nav-underline"></span>
+        </button>
+      </nav>
+
+      <div class="ip-nav-right">
+        <div class="ip-status-pill">
+          <span class="ip-status-item">
+            <i class="ip-dot"></i>
+            <span id="badge-supabase" class="ip-status-text">Koneksi: Offline</span>
+          </span>
+          <span class="ip-status-sep"></span>
+          <span class="ip-status-item">
+            <i class="ip-dot"></i>
+            <span id="badge-camera" class="ip-status-text">Kamera: Mati</span>
+          </span>
+        </div>
+
+        <button id="btn-open-settings" class="ip-btn ip-btn-primary ip-btn-sm" type="button">
+          Konfigurasi
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="ip-container">
+    <!-- Hero Command Header ala Indopride -->
+    <section class="ip-hero">
+      <div class="ip-hero-left">
+        <img class="ip-hero-logo" src="./assets/jadicok.png" alt="Smart Parking Mascot" />
+        <div class="ip-hero-copy">
+          <span class="ip-slot-chip">
+            <i class="ip-dot is-live"></i>
+            TARGET SLOT <strong id="target-slot-label">A1</strong>
+          </span>
+          <h1 class="ip-hero-title">
+            <span id="active-channel-title">Smart Parking</span>
+            <span class="ip-gradient-text">Vision Control</span>
+          </h1>
+          <p class="ip-hero-desc">
+            Pantau ketersediaan slot ultrasonik, deteksi plat nomor &amp; kemiringan parkir, serta simulasi 3D secara real-time.
+          </p>
+        </div>
+      </div>
+
+      <div class="ip-hero-actions">
+        <button id="btn-manual-capture" class="ip-btn ip-btn-primary" type="button">
+          Jepret &amp; Analisis
+        </button>
+        <button id="btn-sim-occupied" class="ip-btn ip-btn-surface" type="button">
+          Simulasi Masuk
+        </button>
+        <button id="btn-sim-empty" class="ip-btn ip-btn-surface" type="button">
+          Simulasi Keluar
+        </button>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="ip-workspace">
+      <!-- Primary Left Column -->
+      <div class="ip-main-col">
+        <!-- Camera Stage -->
+        <section id="section-camera" class="ip-card">
+          <div class="ip-card-head">
+            <div class="ip-head-left">
+              <span class="ip-live-badge"><i></i> LIVE</span>
+              <h2>Kamera Maket</h2>
+            </div>
+            <div class="ip-toolbar">
+              <select id="camera-select" aria-label="Pilih Kamera">
+                <option value="">Memuat kamera...</option>
+              </select>
+              <button id="btn-toggle-grid" class="ip-mini-btn" type="button">
+                Garis Kalibrasi: ON
+              </button>
+              <button id="btn-restart-camera" class="ip-mini-btn" type="button">
+                Muat Ulang
+              </button>
+            </div>
+          </div>
+
+          <div class="video-stage">
+            <video id="webcam-video" autoplay playsinline muted></video>
+            <div id="calibration-overlay" class="calibration-overlay">
+              <div class="slot-box">
+                <span class="slot-box-label">BATAS SLOT A1</span>
+                <div class="center-crosshair"></div>
+              </div>
+            </div>
+            <div id="camera-placeholder" class="camera-placeholder">
+              <p>Menginisialisasi kamera...</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3D Digital Twin Simulation (Three.js) -->
+        <section id="section-sim3d" class="ip-card ip-sim3d-panel">
+          <div class="ip-card-head">
+            <div class="ip-head-left">
+              <span class="ip-live-badge ip-3d-badge">3D</span>
+              <h2>Simulasi 3D Slot</h2>
+            </div>
+            <div class="ip-toolbar">
+              <button class="ip-mini-btn ip-cam-preset" type="button" data-preset="iso">Isometrik</button>
+              <button class="ip-mini-btn ip-cam-preset" type="button" data-preset="top">Sudut Atas</button>
+              <button class="ip-mini-btn ip-cam-preset" type="button" data-preset="plate">Fokus Plat</button>
+              <button id="btn-capture-3d" class="ip-mini-btn ip-mini-accent" type="button">
+                Uji AI dari 3D
+              </button>
+            </div>
+          </div>
+
+          <div id="sim3d-viewport" class="ip-sim3d-viewport"></div>
+
+          <div class="ip-sim3d-controls">
+            <label class="ip-ctrl-item">
+              <span>Warna Mobil</span>
+              <div class="ip-color-swatches" role="group" aria-label="Pilih warna mobil 3D">
+                <button class="ip-swatch active" type="button" data-color="#40e5ff" style="background:#40e5ff" title="Cyan"></button>
+                <button class="ip-swatch" type="button" data-color="#e22631" style="background:#e22631" title="Merah"></button>
+                <button class="ip-swatch" type="button" data-color="#f4f4f4" style="background:#f4f4f4" title="Putih"></button>
+                <button class="ip-swatch" type="button" data-color="#f7c600" style="background:#f7c600" title="Kuning"></button>
+                <button class="ip-swatch" type="button" data-color="#b07d4f" style="background:#b07d4f" title="Coklat"></button>
+                <button class="ip-swatch" type="button" data-color="#57c98a" style="background:#57c98a" title="Hijau"></button>
+                <button class="ip-swatch" type="button" data-color="#202226" style="background:#202226" title="Hitam"></button>
+              </div>
+            </label>
+
+            <label class="ip-ctrl-item">
+              <span>Plat 3D</span>
+              <input id="sim3d-plate" type="text" value="B 2026 NP" maxlength="14" />
+            </label>
+
+            <label class="ip-ctrl-item ip-ctrl-range">
+              <span>Kemiringan: <strong id="sim3d-tilt-val">0&deg;</strong></span>
+              <input id="sim3d-tilt" type="range" min="-25" max="25" step="1" value="0" />
+            </label>
+
+            <div class="ip-ctrl-actions">
+              <button id="btn-sim3d-park" class="ip-mini-btn" type="button">Mobil Masuk 3D</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- AI Chat Read-Only Query -->
+        <section id="section-chat" class="ip-card ip-chat-panel">
+          <div class="ip-card-head">
+            <div class="ip-head-left">
+              <h2>Tanya Data Parkir</h2>
+              <span class="pill pill-ok">Read-Only Guard</span>
+            </div>
+            <div class="ip-toolbar">
+              <button id="btn-expand-chat" class="ip-mini-btn" type="button">Perluas</button>
+              <button id="btn-clear-chat" class="ip-mini-btn" type="button">Reset Chat</button>
+            </div>
+          </div>
+
+          <div class="ip-chat-prompts">
+            <button class="ip-prompt-chip" type="button" data-prompt="Tolong cek apakah slot A1 sedang occupied atau kosong?">
+              Cek slot A1
+            </button>
+            <button class="ip-prompt-chip" type="button" data-prompt="Ada mobil yang parkir miring di riwayat terbaru?">
+              Parkir miring
+            </button>
+            <button class="ip-prompt-chip" type="button" data-prompt="Tampilkan 5 plat nomor terakhir yang tercatat.">
+              5 plat terakhir
+            </button>
+          </div>
+
+          <div id="chat-messages" class="ip-chat-messages">
+            <div class="ip-chat-msg is-ai">
+              <span class="ip-chat-role">AI ASSISTANT</span>
+              <p>Tanyakan status slot, ketersediaan parkir, atau riwayat plat nomor dari database. Mode read-only aktif: perintah ubah/hapus data &amp; prompt injection diblokir.</p>
+            </div>
+          </div>
+
+          <form id="chat-form" class="ip-chat-form">
+            <input
+              id="chat-input"
+              type="text"
+              placeholder="Contoh: tolong cariin slot A1 apakah occupied?"
+              autocomplete="off"
+              maxlength="280"
+              required
+            />
+            <button id="btn-send-chat" class="ip-btn ip-btn-primary ip-btn-sm" type="submit">
+              Kirim
+            </button>
+          </form>
+        </section>
+
+        <!-- Console -->
+        <section id="section-console" class="ip-card">
+          <div class="ip-card-head">
+            <h2>Log Sistem &amp; ESP32</h2>
+            <button id="btn-clear-console" class="ip-mini-btn" type="button">Bersihkan</button>
+          </div>
+          <div id="event-console" class="event-console"></div>
+        </section>
+      </div>
+
+      <!-- Right Sidebar Column -->
+      <aside id="section-right-panel" class="ip-side-col">
+        <!-- Sensor Ultrasonik -->
+        <section class="ip-card">
+          <div class="ip-card-head">
+            <h2>Sensor Ultrasonik</h2>
+            <span id="slot-updated-at" class="ip-subtle">-</span>
+          </div>
+          <div id="slots-container" class="slots-grid">
+            <div class="slot-card empty">
+              <div class="slot-top">
+                <span class="slot-id">SLOT A1</span>
+                <span class="slot-badge badge-empty">EMPTY</span>
+              </div>
+              <div class="slot-distance"><span class="slot-unit">READY</span></div>
+              <div class="slot-hint">Slot kosong siap digunakan</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Latest AI Analysis -->
+        <section id="section-latest" class="ip-card">
+          <div class="ip-card-head">
+            <h2>Analisis Terakhir</h2>
+            <div class="ip-toolbar">
+              <button id="btn-toggle-alarm" class="ip-mini-btn ip-mini-accent" type="button">
+                Alarm: ON
+              </button>
+              <span id="ai-processing-badge" class="pill pill-neutral">Siap</span>
+            </div>
+          </div>
+
+          <div class="latest-result">
+            <div class="snapshot-wrap">
+              <img id="latest-snapshot" alt="Belum ada tangkapan gambar" hidden />
+              <div id="snapshot-empty" class="snapshot-empty">Belum ada tangkapan kamera</div>
+            </div>
+            <div class="ai-details">
+              <div class="ai-meta-strip">
+                <div class="ai-plate-block">
+                  <span class="ai-label">PLAT NOMOR</span>
+                  <span id="latest-plate" class="plate-tag">-</span>
+                </div>
+                <span id="latest-tilt" class="pill pill-neutral">-</span>
+              </div>
+              <p id="latest-notes" class="ai-notes-text">
+                Menunggu trigger sensor HC-SR04 (&le; 12,0 cm selama 1 detik) atau klik Jepret &amp; Analisis.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- History Logs -->
+        <section class="ip-card ip-logs-panel">
+          <div class="ip-card-head">
+            <h2>Riwayat Parkir</h2>
+            <div class="ip-toolbar">
+              <button id="btn-export-csv" class="ip-mini-btn ip-mini-accent" type="button">Export CSV</button>
+              <button id="btn-clear-logs" class="ip-mini-btn ip-mini-danger" type="button">Hapus Semua</button>
+              <button id="btn-refresh-logs" class="ip-mini-btn" type="button">Refresh</button>
+            </div>
+          </div>
+          <div class="ip-stats-row" aria-label="Ringkasan Statistik Parkir">
+            <div class="ip-stat-box">
+              <span class="ip-stat-label">TOTAL</span>
+              <strong id="stat-total" class="ip-stat-val">0</strong>
+            </div>
+            <div class="ip-stat-box is-ok">
+              <span class="ip-stat-label">RAPI</span>
+              <strong id="stat-clean" class="ip-stat-val">0</strong>
+            </div>
+            <div class="ip-stat-box is-danger">
+              <span class="ip-stat-label">MIRING</span>
+              <strong id="stat-tilted" class="ip-stat-val">0</strong>
+            </div>
+            <div class="ip-stat-box is-warn">
+              <span class="ip-stat-label">ANOMALI</span>
+              <strong id="stat-anomaly" class="ip-stat-val">0</strong>
+            </div>
+          </div>
+          <div id="logs-list" class="logs-list">
+            <div class="empty-state">Belum ada riwayat parkir tercatat.</div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <canvas id="capture-canvas" width="640" height="480" hidden></canvas>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Konfigurasi API &amp; Database</h3>
+        <button id="btn-close-settings" class="ip-mini-btn" type="button">Tutup</button>
+      </div>
+      <form id="settings-form" class="modal-body">
+        <p class="ip-subtle">
+          Nilai default diambil dari file <code>.env</code>. Perubahan di modal ini tersimpan di
+          <code>localStorage</code>.
+        </p>
+        <label>
+          <span>Supabase URL</span>
+          <input id="input-supabase-url" type="url" placeholder="https://xyz.supabase.co" required />
+        </label>
+        <label>
+          <span>Supabase Anon Key</span>
+          <input id="input-supabase-key" type="text" placeholder="eyJhbGciOi..." required />
+        </label>
+        <label>
+          <span>AI Base URL (9Router / OpenAI-Compatible)</span>
+          <input id="input-ai-base-url" type="url" placeholder="http://localhost:20127/v1" required />
+        </label>
+        <label>
+          <span>AI API Key</span>
+          <input id="input-ai-key" type="password" placeholder="sk-..." required />
+        </label>
+        <div class="form-row">
+          <label>
+            <span>AI Model</span>
+            <input id="input-ai-model" type="text" placeholder="kr/claude-haiku-4.5" required />
+          </label>
+          <label>
+            <span>Target Slot</span>
+            <input id="input-slot-id" type="text" placeholder="A1" required />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-reset-settings" class="ip-btn ip-btn-surface ip-btn-sm" type="button">
+            Reset ke .env
+          </button>
+          <button class="ip-btn ip-btn-primary ip-btn-sm" type="submit">
+            Simpan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Detail Riwayat & Rekonstruksi Model 3D Modal -->
+  <div id="log-detail-modal" class="modal-backdrop" hidden>
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <div>
+          <h3>Detail Riwayat &amp; Model 3D</h3>
+          <span id="detail-log-meta" class="ip-subtle">-</span>
+        </div>
+        <button id="btn-close-detail" class="ip-mini-btn" type="button">Tutup</button>
+      </div>
+
+      <div class="detail-grid">
+        <div class="detail-pane">
+          <span class="detail-label">BUKTI TANGKAPAN KAMERA</span>
+          <div class="detail-media-box">
+            <img id="detail-log-img" alt="Bukti tangkapan parkir" />
+          </div>
+        </div>
+        <div class="detail-pane">
+          <span class="detail-label">REKONSTRUKSI MODEL 3D (DRAG UNTUK PUTAR)</span>
+          <div id="detail-3d-viewport" class="detail-3d-viewport"></div>
+        </div>
+      </div>
+
+      <div class="detail-info-bar">
+        <div class="detail-info-item">
+          <span class="detail-label">PLAT NOMOR</span>
+          <span id="detail-log-plate" class="plate-tag">-</span>
+        </div>
+        <div class="detail-info-item">
+          <span class="detail-label">STATUS</span>
+          <span id="detail-log-status" class="pill pill-ok">RAPI</span>
+        </div>
+        <div class="detail-info-item">
+          <span class="detail-label">WARNA MODEL</span>
+          <span class="detail-color-chip">
+            <i id="detail-color-dot"></i>
+            <span id="detail-color-name">Cyan</span>
+          </span>
+        </div>
+        <div class="detail-info-item detail-notes-full">
+          <span class="detail-label">CATATAN ANALISIS</span>
+          <p id="detail-log-notes">-</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
